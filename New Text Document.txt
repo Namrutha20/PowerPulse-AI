@@ -1,0 +1,127 @@
+# ================= PROFESSIONAL DEMAND ANALYSIS =================
+def get_demand_analysis():
+
+    global monthly
+
+    if monthly is None:
+        return None, None
+
+    import plotly.graph_objs as go
+    import plotly.offline as pyo
+    import pandas as pd
+
+    # ===== 1. Monthly Trend =====
+    fig1 = go.Figure()
+    fig1.add_trace(go.Scatter(
+        x=monthly.index,
+        y=monthly["monthly_demand"],
+        mode="lines+markers",
+        name="Monthly Demand"
+    ))
+    fig1.update_layout(
+        title="Monthly Electricity Demand Trend",
+        template="plotly_dark",
+        height=350
+    )
+    trend_graph = pyo.plot(fig1, output_type="div")
+
+    # ===== 2. Seasonal Analysis (Month-wise Average) =====
+    seasonal_avg = monthly.groupby("month")["monthly_demand"].mean()
+
+    fig2 = go.Figure()
+    fig2.add_trace(go.Bar(
+        x=seasonal_avg.index,
+        y=seasonal_avg.values,
+        name="Average Demand"
+    ))
+    fig2.update_layout(
+        title="Seasonal Pattern (Average Demand by Month)",
+        template="plotly_dark",
+        height=350
+    )
+    seasonal_graph = pyo.plot(fig2, output_type="div")
+
+    # ===== 3. Yearly Comparison =====
+    yearly = monthly.groupby("year")["monthly_demand"].sum()
+
+    fig3 = go.Figure()
+    fig3.add_trace(go.Bar(
+        x=yearly.index,
+        y=yearly.values,
+        name="Yearly Demand"
+    ))
+    fig3.update_layout(
+        title="Yearly Total Electricity Demand",
+        template="plotly_dark",
+        height=350
+    )
+    yearly_graph = pyo.plot(fig3, output_type="div")
+
+    # ===== 4. Temperature vs Demand Correlation =====
+    fig4 = go.Figure()
+    fig4.add_trace(go.Scatter(
+        x=monthly["avg_temp"],
+        y=monthly["monthly_demand"],
+        mode="markers",
+        name="Temp vs Demand"
+    ))
+    fig4.update_layout(
+        title="Temperature vs Electricity Demand",
+        template="plotly_dark",
+        height=350
+    )
+    correlation_graph = pyo.plot(fig4, output_type="div")
+
+    # ===== Insight Summary =====
+    peak_month = monthly["monthly_demand"].idxmax()
+    peak_value = monthly["monthly_demand"].max()
+
+    lowest_month = monthly["monthly_demand"].idxmin()
+    lowest_value = monthly["monthly_demand"].min()
+
+    avg_demand = monthly["monthly_demand"].mean()
+
+    summary = {
+        "peak_month": peak_month.strftime("%B %Y"),
+        "peak_value": round(peak_value, 2),
+        "lowest_month": lowest_month.strftime("%B %Y"),
+        "lowest_value": round(lowest_value, 2),
+        "average_demand": round(avg_demand, 2)
+    }
+
+    return {
+        "trend": trend_graph,
+        "seasonal": seasonal_graph,
+        "yearly": yearly_graph,
+        "correlation": correlation_graph
+    }, summary
+
+# ================= KPI SUMMARY =================
+def get_kpi_metrics():
+
+    global monthly
+
+    if monthly is None:
+        return None
+
+    latest_demand = monthly["monthly_demand"].iloc[-1]
+    avg_demand = monthly["monthly_demand"].mean()
+
+    peak_month = monthly["monthly_demand"].idxmax()
+    peak_value = monthly["monthly_demand"].max()
+
+    growth_rate = monthly["monthly_demand"].pct_change().iloc[-1] * 100
+
+    # Active anomalies count (last 12 months)
+    data = monthly.copy()
+    data["pct_change"] = data["monthly_demand"].pct_change() * 100
+    active_alerts = (data["pct_change"].abs() > 15).tail(12).sum()
+
+    return {
+        "latest": round(latest_demand,2),
+        "average": round(avg_demand,2),
+        "peak_month": peak_month.strftime("%B %Y"),
+        "peak_value": round(peak_value,2),
+        "growth_rate": round(growth_rate,2),
+        "alerts": int(active_alerts)
+    }
